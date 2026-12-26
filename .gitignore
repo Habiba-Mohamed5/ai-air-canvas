@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+models/*.task
+demo_output/hand_motion.mp4
+demo_output/air_canvas_demo.mp4
