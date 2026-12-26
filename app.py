@@ -26,12 +26,15 @@ from air_canvas.canvas import TOOLBAR_HEIGHT, StrokeCanvas
 from air_canvas.gestures import Gesture, GestureState, classify
 from air_canvas.hand_tracker import HandTracker
 from air_canvas.render import compose, draw_hand, draw_status, draw_toolbar
+from air_canvas.replay import SyntheticHandSource
 from air_canvas.stabilizer import GestureStabilizer
 
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Draw in the air with MediaPipe hand tracking.")
-    p.add_argument("--source", default="0", help="webcam index (0) or a video file path")
+    p.add_argument("--source", default="0", help="webcam index (0), a video file path, or 'replay' for the synthetic hand")
+    p.add_argument("--path", default="heart", choices=["heart", "circle", "loop"], help="path for the synthetic hand")
+    p.add_argument("--frames", type=int, default=200, help="number of frames in replay mode")
     p.add_argument("--width", type=int, default=1280)
     p.add_argument("--height", type=int, default=720)
     p.add_argument("--output", default="", help="write the annotated video here (.mp4)")
@@ -70,7 +73,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     tracker = HandTracker(num_hands=1)
     canvas = StrokeCanvas(width=args.width, height=args.height)
     stabilizer = GestureStabilizer(window=5, min_consistent=3)
-    cap = open_source(args.source)
+    replay = None
+    if args.source == "replay":
+        replay = SyntheticHandSource(width=args.width, height=args.height, path=args.path, frames=args.frames)
+        cap = None
+    else:
+        cap = open_source(args.source)
 
     writer = None
     if args.output:
@@ -84,11 +92,17 @@ def main(argv: Optional[List[str]] = None) -> int:
     fps = 0.0
 
     while True:
-        ok, frame = cap.read()
-        if not ok:
-            break
-        frame = cv2.resize(frame, (args.width, args.height))
-        hands = tracker.detect(frame)
+        if replay is not None:
+            if frame_count >= replay.frames:
+                break
+            frame = replay.frame(frame_count)
+            hands = replay.detect(frame_count)
+        else:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            frame = cv2.resize(frame, (args.width, args.height))
+            hands = tracker.detect(frame)
         state: Optional[GestureState] = None
         stable: Optional[Gesture] = None
         fingertip = None
@@ -129,6 +143,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         board = draw_toolbar(canvas.render(), canvas)
         out = compose(frame, board)
         draw_status(out, state if state is None or stable is None else GestureState(stable, state.fingers_up), fps)
+        if replay is not None:
+            cv2.putText(out, "synthetic hand replay - no camera, no photo", (16, args.height - 62),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (140, 140, 140), 1, cv2.LINE_AA)
 
         if writer is not None:
             writer.write(out)
@@ -144,7 +161,8 @@ def main(argv: Optional[List[str]] = None) -> int:
             break
 
     canvas.end_stroke()  # commit a stroke that was still being drawn when the clip ended
-    cap.release()
+    if cap is not None:
+        cap.release()
     if writer is not None:
         writer.release()
     if args.gif and gif_frames:

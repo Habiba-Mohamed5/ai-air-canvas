@@ -36,7 +36,7 @@ class Stroke:
 class StrokeCanvas:
     """A white board that keeps strokes as data (so undo is exact)."""
 
-    def __init__(self, width: int = 1280, height: int = 720, palette=PALETTE, thickness: int = 8):
+    def __init__(self, width: int = 1280, height: int = 720, palette=PALETTE, thickness: int = 10):
         self.width = width
         self.height = height
         self.palette = list(palette)
@@ -46,6 +46,10 @@ class StrokeCanvas:
         self._current: Optional[Stroke] = None
         self._last_point: Optional[Point] = None
         self._smoothed: Optional[Tuple[float, float]] = None
+
+    @property
+    def stroke_count(self) -> int:
+        return len(self.strokes) + (1 if self._current else 0)
 
     # ---------- colour toolbar ----------
     def toolbar_rects(self) -> List[Tuple[int, int, int, int]]:

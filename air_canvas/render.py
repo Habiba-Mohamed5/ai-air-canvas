@@ -19,14 +19,23 @@ GESTURE_COLORS = {
 }
 
 
-def draw_hand(frame, hand: Hand, fingertip: Optional[Tuple[int, int]] = None) -> None:
+PALM_ORDER = (0, 2, 5, 9, 13, 17)
+
+
+def draw_hand(frame, hand: Hand, fingertip: Optional[Tuple[int, int]] = None, scale: float = 1.0) -> None:
     h, w = frame.shape[:2]
     pts = [(int(x * w), int(y * h)) for x, y, _ in hand.landmarks]
+
+    palm = np.array([pts[i] for i in PALM_ORDER], np.int32)
+    overlay = frame.copy()
+    cv2.fillPoly(overlay, [palm], (70, 70, 70))
+    cv2.addWeighted(overlay, 0.5, frame, 0.5, 0, frame)
+
     for a, b in HAND_CONNECTIONS:
-        cv2.line(frame, pts[a], pts[b], (255, 255, 255), 2, cv2.LINE_AA)
-    for i, p in enumerate(pts):
-        cv2.circle(frame, p, 4, (0, 0, 0), -1, cv2.LINE_AA)
-        cv2.circle(frame, p, 3, (255, 255, 255), -1, cv2.LINE_AA)
+        cv2.line(frame, pts[a], pts[b], (255, 255, 255), max(2, int(3 * scale)), cv2.LINE_AA)
+    for p in pts:
+        cv2.circle(frame, p, max(4, int(5 * scale)), (0, 0, 0), -1, cv2.LINE_AA)
+        cv2.circle(frame, p, max(3, int(4 * scale)), (255, 255, 255), -1, cv2.LINE_AA)
     if fingertip is not None:
         cv2.circle(frame, fingertip, 14, (0, 0, 0), 2, cv2.LINE_AA)
         cv2.circle(frame, fingertip, 12, (60, 76, 231), -1, cv2.LINE_AA)
@@ -41,7 +50,7 @@ def draw_toolbar(board: np.ndarray, canvas: StrokeCanvas) -> np.ndarray:
             cv2.rectangle(board, (x - 3, y - 3), (x + w + 3, y + h + 3), (255, 255, 255), 2)
         else:
             cv2.rectangle(board, (x, y), (x + w, y + h), (90, 90, 90), 1)
-    label = f"pen {canvas.thickness}px   strokes {len(canvas.strokes)}"
+    label = f"pen {canvas.thickness}px   strokes {canvas.stroke_count}"
     cv2.putText(board, label, (16 + len(canvas.palette) * 68, 46), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (230, 230, 230), 2, cv2.LINE_AA)
     return board
 
