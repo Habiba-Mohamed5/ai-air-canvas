@@ -1,4 +1,4 @@
-# AI Air Canvas
+# GestureInk
 
 Draw in the air with your index finger. A camera, MediaPipe hand tracking and
 OpenCV turn your fingertip into a pen: no mouse, no touchscreen, no extra
